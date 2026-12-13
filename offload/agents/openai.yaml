@@ -1,0 +1,6 @@
+interface:
+  display_name: "Offload"
+  short_description: "Write isolated work orders and review results"
+  default_prompt: "$offload on. Apply the handoff policy to this conversation and project only, including later requests, until I turn it off."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,12 @@
+# Installation-wide permission only. Each chat still requires explicit opt-in.
+# Use $offload on or $offload off in chat. Set false here to prevent all handoffs.
+enabled = true
+
+# Computer / client / optional model. The user selects the actual model.
+primary = "Computer A / Codex"
+worker = "Computer B / Worker agent"
+
+[policy]
+# Write both rules in English. The keep rule takes priority.
+keep = "Keep important work local at any token cost. This includes architecture, core implementation, critical debugging, release verification, work reserved for the primary, and tasks where errors are costly or hard to detect."
+offload = "Delegate secondary tasks only when the primary saves substantial tokens after briefing and verification. Examples include bulk source checks, historical replays, and noncritical regressions requiring extensive analysis."
