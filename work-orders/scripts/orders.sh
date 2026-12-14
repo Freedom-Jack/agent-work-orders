@@ -7,7 +7,7 @@ valid_id() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1;; esac; }
 native_pwd() { pwd -W 2>/dev/null || pwd -P; }
 cmd=${1:-status}
 if [ "$#" -gt 0 ]; then shift; fi
-case "$cmd" in status|new|dispatch|pickup|prepare|finish|review|seen|retry) ;; *) fail 'Unknown action.';; esac
+case "$cmd" in status|new|dispatch|pickup|prepare|finish|review|seen|accept|retry) ;; *) fail 'Unknown action.';; esac
 project=$(git rev-parse --show-toplevel) || fail 'Open a project clone first.'
 cd "$project"
 url=$(git remote get-url origin) || fail 'The project needs an origin.'
@@ -110,6 +110,8 @@ case "$cmd" in
         printf 'new=%s\n' "$id";;
     pickup|review|status)
         first='' resume='' count=0
+        include_seen=no
+        if [ "$cmd" = review ] && [ "${1:-}" = all ]; then include_seen=yes; shift; fi
         for file in orders/*/ORDER.md; do
             [ -f "$file" ] || continue
             name=$(dirname "$file")
@@ -126,7 +128,7 @@ case "$cmd" in
                 fi
                 if [ "$cmd" = review ]; then
                     key=$(fingerprint)
-                    if [ ! -f "$receipts/$id" ] || [ "$(cat "$receipts/$id")" != "$key" ]; then
+                    if [ "$include_seen" = yes ] || [ ! -f "$receipts/$id" ] || [ "$(cat "$receipts/$id")" != "$key" ]; then
                         printf 'review=%s %s\n' "$id" "$key"
                         count=$((count+1))
                     fi
@@ -145,7 +147,7 @@ case "$cmd" in
             selected=${resume:-$first}
             printf 'next=%s pending=%s\n' "${selected:-none}" "$count"
         elif [ "$cmd" = review ]; then
-            printf 'unreviewed=%s\n' "$count"
+            if [ "$include_seen" = yes ]; then printf 'returned=%s\n' "$count"; else printf 'unreviewed=%s\n' "$count"; fi
         fi;;
     prepare)
         check_dir "$1"
@@ -166,6 +168,27 @@ case "$cmd" in
         fi
         if [ ! -f "$dir/CHECKPOINT.md" ]; then printf '# %s\n\nSource prepared. Validation pending.\n' "$id" > "$dir/CHECKPOINT.md"; fi
         printf 'return=%s\n' "$(field delivery)";;
+    accept)
+        [ "$#" = 2 ] || fail 'Use accept ID HASH from a completed review.'
+        check_dir "$1"
+        tracked_order
+        git cat-file -e "HEAD:$dir/RESULT.md" 2>/dev/null && [ -s "$dir/RESULT.md" ] || fail 'No published result to accept.'
+        key=$(fingerprint)
+        [ "$key" = "$2" ] || fail 'Order or evidence changed. Review again.'
+        git diff --cached --quiet || fail 'Review staged changes first.'
+        prior=$(git rev-parse HEAD)
+        # Keep orders/ present even after closing the last order. Leave local files alone.
+        if [ "$(git ls-tree --name-only HEAD:orders)" = "$1" ]; then
+            marker=orders/.gitkeep
+            [ ! -e "$marker" ] && [ ! -L "$marker" ] || fail 'The queue marker path is in use.'
+            : > "$marker"
+            git add -f -- "$marker"
+        fi
+        git --literal-pathspecs rm -qr -- "$dir"
+        git commit -q -m "Accept work order $1 [skip ci]"
+        printf 'evidence=%s:%s\n' "$prior" "$dir"
+        publish
+        printf 'accepted=%s\n' "$1";;
     seen)
         check_dir "$1"
         [ -f "$dir/RESULT.md" ] && [ "$(fingerprint)" = "$2" ] || fail 'Order or result changed. Review again.'

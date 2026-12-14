@@ -12,7 +12,7 @@ Use only when the user explicitly invokes `$work-orders` (Codex) or `/work-order
 - No action or `on` enables [dispatch](references/dispatch.md) for this project in this conversation, including later turns. With no task, just confirm. `off` stops dispatch. Never save activation. New conversations and other projects start inactive.
 - `once TASK` applies dispatch to just this request. Restore the previous choice afterward.
 - `pickup` executes [the worker procedure](references/pickup.md) through **verified return**. `pickup all` repeats for the other pending orders. Do not just list tasks, wait for another command or dispatch a return as new work.
-- `review` follows [the review procedure](references/review.md) for every unread return.
+- `review` checks unread returns and automatically removes accepted orders from the active branch. `review all` includes previously read returns. Follow [the review procedure](references/review.md).
 - `show` reports the current choice, [settings](settings.toml) and queue. `set CHANGE` edits only requested defaults in the installed settings file. Preserve other keys, validate TOML and explain the scope. Settings describe roles and policy across projects. They cannot change models or grant permissions.
 
 Only explicit activation enables continuing dispatch. Other actions do not enable it. Resolve ambiguous or missing authority conservatively.
