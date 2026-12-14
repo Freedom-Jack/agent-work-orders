@@ -24,20 +24,19 @@ case "$cmd" in new|status|pickup|review|seen|send) ;; *) fail 'Unknown action.';
 
 # Folder transfers take precedence only in a transfer directory. A Git clone uses
 # one separate local repository under its private Git directory, never its index.
-root=.work-orders
+root=orders
+roots='orders .work-orders work-orders'
 mode=git
 if [ "${1:-}" = --folder ]; then
     mode=folder
     shift
-elif [ ! -e .git ] && { [ -d .work-orders ] || [ -d work-orders ]; }; then
+elif [ ! -e .git ] && { [ -d orders ] || [ -d .work-orders ] || [ -d work-orders ]; }; then
     mode=folder
 elif ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     mode=folder
 fi
 if [ "$mode" = folder ]; then
     [ "$cmd" != send ] || fail 'Return the files privately from this folder.'
-    if [ ! -d "$root" ] && [ -d work-orders ] && [ "$cmd" != new ]; then root=work-orders; fi
-    receipts="$root/.local-review"
 else
     url=$(git remote get-url origin) || fail 'No origin. Use a private transfer folder.'
     case "$url" in ./*|../*) url=$(cd "$url" && pwd -P);; esac
@@ -56,7 +55,15 @@ else
     if [ "$cmd" != seen ]; then
         if git ls-remote --exit-code origin refs/heads/work-orders >/dev/null; then
             git fetch -q --no-tags origin refs/heads/work-orders
-            [ "$(git ls-tree --name-only FETCH_HEAD)" = .work-orders ] || fail 'This branch contains other project files. Stop and check it.'
+            # Older branches can still have pending orders in .work-orders.
+            entries=$(git ls-tree --name-only FETCH_HEAD)
+            [ -n "$entries" ] || fail 'Empty exchange tree.'
+            while IFS= read -r entry; do
+                case "$entry" in orders|.work-orders) ;; *) fail 'This branch contains other project files. Stop and check it.';; esac
+                [ "$(git cat-file -t "FETCH_HEAD:$entry")" = tree ] || fail 'Expected an order directory.'
+            done <<EOF
+$entries
+EOF
             git merge -q --ff-only FETCH_HEAD >/dev/null || fail 'Exchange diverged. Keep both versions and reconcile before continuing.'
             [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] || fail 'An unpublished exchange commit needs attention.'
         else
@@ -65,12 +72,21 @@ else
         fi
     fi
 fi
-[ ! -L "$root" ] && [ ! -L "$receipts" ] || fail 'Use real directories for the exchange.'
-printf 'mode=%s location=%s/%s\n' "$mode" "$(pwd -W 2>/dev/null || pwd -P)" "$root"
+base=$(pwd -W 2>/dev/null || pwd -P)
+for prefix in $roots; do
+    [ ! -L "$prefix" ] || fail 'Use real directories for the exchange.'
+done
+printf 'mode=%s location=%s/%s\n' "$mode" "$base" "$root"
 check_dir() {
     valid "$1" || fail 'Invalid order ID.'
-    dir="$root/$1"
-    [ -d "$dir" ] && [ ! -L "$dir" ] || fail 'Missing or linked order folder.'
+    dir=''
+    for prefix in $roots; do
+        [ -d "$prefix/$1" ] || continue
+        [ -z "$dir" ] || fail "Duplicate order ID $1 across layouts. Keep one authoritative copy before continuing."
+        dir="$prefix/$1"
+        if [ "$mode" = folder ]; then receipts="$prefix/.local-review"; fi
+    done
+    [ -n "$dir" ] && [ ! -L "$dir" ] && [ ! -L "$receipts" ] || fail 'Missing or linked order folder.'
     [ -z "$(find "$dir" -type l -print -quit)" ] || fail 'Order contains a symbolic link.'
 }
 fingerprint() {
@@ -80,18 +96,20 @@ fingerprint() {
 case "$cmd" in
     new)
         id="$(date -u +%Y%m%d-%H%M%S)-$$"
+        for prefix in $roots; do [ ! -e "$prefix/$id" ] || fail 'Order ID collision. Retry.'; done
         mkdir -p "$root"
         mkdir "$root/$id"
         printf 'new=%s\n' "$id"
         ;;
     pickup|review|status)
         first='' resume='' count=0
-        for file in "$root"/*/ORDER.md; do
+        for file in orders/*/ORDER.md .work-orders/*/ORDER.md work-orders/*/ORDER.md; do
             [ -f "$file" ] || continue
             name=$(dirname "$file")
             id=${name##*/}
             check_dir "$id"
             [ -z "${1:-}" ] || [ "$1" = "$id" ] || continue
+            if [ "$dir" != "$root/$id" ]; then printf 'legacy=%s path=%s/%s\n' "$id" "$base" "$dir"; fi
             if [ -f "$dir/RESULT.md" ]; then
                 state=returned
                 if [ "$mode" = git ] && [ -n "$(git status --porcelain -- "$dir/RESULT.md")" ]; then
@@ -107,10 +125,10 @@ case "$cmd" in
                 fi
             elif [ -f "$dir/CHECKPOINT.md" ]; then
                 state=resume
-                [ -n "$resume" ] || resume=$id
+                if [ -z "$resume" ] || [ "$id" \< "$resume" ]; then resume=$id; fi
             else
                 state=ready
-                [ -n "$first" ] || first=$id
+                if [ -z "$first" ] || [ "$id" \< "$first" ]; then first=$id; fi
             fi
             if [ "$cmd" = status ]; then printf '%s %s\n' "$state" "$id"; fi
             if [ "$cmd" = pickup ] && [ "$state" != returned ]; then count=$((count+1)); fi
@@ -134,6 +152,7 @@ case "$cmd" in
         [ -s "$dir/ORDER.md" ] || fail 'Missing order.'
         case "$2" in
             order)
+                [ "$dir" = "$root/$1" ] || fail 'Create new orders under orders/.'
                 if git cat-file -e "HEAD:$dir/ORDER.md" 2>/dev/null; then fail 'This order already exists. Preserve the original.'; fi
                 file=ORDER.md; sub=inputs;;
             result)

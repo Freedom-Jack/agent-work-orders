@@ -37,10 +37,10 @@ A full regression can be cheap when the primary reads a short summary. Examining
 
 ## Where the files live
 
-The target project's separate `work-orders` branch contains only a dot directory. On each machine a small independent Git repository under the clone's Git directory holds this exchange. Sending and receiving leave the development branch, index, source files and `docs/` alone. The public repository you installed from never receives your tasks.
+Each project uses its own `work-orders` branch. Every new assignment lives in `orders/<id>/` on that branch. On each machine a small independent Git repository under the clone's Git directory holds this exchange. Sending and receiving leave the development branch, index, source files and `docs/` alone. The public repository you installed from never receives your tasks.
 
 ```text
-.work-orders/
+orders/
   <automatic-id>/
     ORDER.md         primary's instructions and pinned target
     inputs/          optional approved inputs
@@ -51,11 +51,13 @@ The target project's separate `work-orders` branch contains only a dot directory
 
 The ID is for the tools. The primary writes the order once. A checkpoint takes precedence over fresh tasks. A returned report closes the attempt, including a blocked or partial attempt. Look at the result before deciding on follow-up work. Keep one worker per project in this version. Change the report when revising evidence.
 
-**Visibility matters.** Anyone who can read the project repository can read its work-orders branch. A leading dot reduces clutter. Keep secrets, personal data, raw logs and private snapshots out of Git. Only share trusted, reviewed files with explicit permission. The helper stages named attachments, verifies the remote head and never force-pushes. A failed delivery leaves local files intact.
+Anyone who can read the project repository can read its `work-orders` branch. Keep secrets, personal data, raw logs and private snapshots out of Git. Only share trusted, reviewed files with explicit permission. The helper stages named attachments, verifies the remote head and never force-pushes. A failed delivery leaves local files intact.
 
 ## Private or offline transfer
 
-A can send a ZIP containing just the relevant `.work-orders/` folder. On B, extract it into a separate directory and open that directory in Claude Code. Type `/pickup`. Return the report and its linked artifacts under the same relative paths. On A, put the returned files beside the original order and run `$offload review` from that transfer folder. Keep the original order and inputs. Existing ZIPs using `work-orders/` without the dot still work in folder mode.
+A can send a ZIP containing just `orders/<id>/ORDER.md` and any approved inputs under `orders/<id>/inputs/`. On B, extract it into a separate directory and open the directory containing `orders/` in Claude Code. Type `/pickup`. Return `orders/<id>/RESULT.md` and linked files under `orders/<id>/artifacts/`. On A, place them beside the original order and run `$offload review` from the transfer root. Keep the original order and inputs.
+
+Update both skills together. The new helper can finish existing assignments under `.work-orders/` and read older ZIPs under `work-orders/`. It keeps each return beside its original order and stops if the same ID appears in multiple directories.
 
 ## Controls
 
