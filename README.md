@@ -1,56 +1,68 @@
 # Agent Work Orders
 
-Write a task now. Let another agent pick it up later.
+Hand off a task between two machines without copying a prompt, remembering a task number or keeping both agents online.
 
-Agent Work Orders gives each task its own folder in the project you are working on. The `offload` skill for Codex writes the instructions and helps review the return. Another agent can pick up the order hours later on a different machine using only the files and its usual tools.
+| Where | What you type | What happens |
+| --- | --- | --- |
+| Computer A · Codex | `$offload` | Enable delegation in this conversation. Continue working normally. |
+| Computer B · Claude Code | `/pickup` | Resume an interrupted task or start the oldest waiting one. Return a report and selected evidence. |
+| Computer A · Codex | `$offload review` | Find new reports, check them against the orders and surface decisions. |
 
-## One folder per task
+Both machines open the same project, even on different development branches. The agents resolve the branch, paths and IDs. You start each side. There is no watcher, server, shared chat or background model call.
 
-```text
-work-orders/
-  2026-01-15-log-review/
-    ORDER.md      Written by the primary agent
-    inputs/       Optional files supplied with the order
-    RESULT.md     Written by the worker when it reports back
-    artifacts/    Optional evidence, tables and analysis from the worker
+## Install once per machine
+
+Use Git 2.28 or newer and a POSIX shell. On Windows use Git Bash. Clone this distribution once outside your project and enter it.
+
+```sh
+git clone --depth 1 https://github.com/Freedom-Jack/agent-work-orders.git
+cd agent-work-orders
 ```
 
-Only `ORDER.md` is required to start. Existing plans in `docs/` stay in place and can be cited in the order. This repository distributes the skill. Your work orders stay with your own project.
+**A** runs `sh orders.sh install offload` to install in `~/.agents/skills/offload/`.
 
-## Try a round trip
+**B** runs `sh orders.sh install pickup` to install in `~/.claude/skills/pickup/`.
 
-1. **On computer A**, send Codex `$offload once Group duplicate failures across the archived test logs and return a count per cause.` If the task qualifies, Codex writes an order with the target revision, inputs, scope, acceptance checks and return instructions. Use the ID it gives you.
-2. **Transfer the order** through an approved project branch on GitHub or copy the folder privately. Make sure the worker has the referenced code and inputs. The primary can continue other work immediately.
-3. **On computer B**, tell your agent, for example, `Read work-orders/2026-01-15-log-review/ORDER.md and carry it out. Follow its return instructions.` It writes `RESULT.md` and might attach `artifacts/counts.csv`. It needs no skill installation.
-4. **Back on computer A**, fetch the approved return or copy it into the same folder. Send Codex `$offload review 2026-01-15-log-review`. It checks the version, evidence and gaps before accepting the result.
+Open each client in its own clone of the project. Both clones need the same trusted `origin`. For Git delivery, configure Git authorship and grant both machines access to the exchange branch. If the client does not show the command, start a fresh session.
 
-You start the worker and bring the results back. There is no background process, polling, automatic upload or remote execution.
+For a manual install, copy the chosen skill folder to its destination and place the top-level `orders.sh` next to its `SKILL.md`. To upgrade, update those files and any `agents/` metadata. Preserve your own `settings.toml`. The installer refuses to overwrite an existing installation.
 
-Anyone with access to a repository can read its committed orders. Keep secrets, private data and raw logs outside Git. Share only reviewed files. Use private transfer for sensitive inputs and large datasets. Keep product changes in their own commits.
+## First run
 
-## Install
+1. On A, try `$offload once Group duplicate failures in the archived CI reports. Return counts and representative cases.` Specify what may be shared. For example, authorize the project's work-orders branch for the order and reviewed aggregate counts only. Ensure B can access the target revision and inputs.
+2. On B, type `/pickup`. The worker reads the instructions, checks the target and carries out the work. It can return a report and selected files through the agreed channel. If interrupted, run `/pickup` again. For a batch, `/pickup all` processes up to the initial pending count.
+3. On A, type `$offload review` when ready. Each new report gets a verdict. Reviewed reports stay out of the next review on this clone. A changed report surfaces again. A read receipt records review, independent of whether the primary accepts the work.
 
-Copy the `offload` folder into `$HOME/.agents/skills/` on the primary machine. Keep one copy per installation. The worker needs no installation.
+A full regression can be cheap when the primary reads a short summary. Examining thousands of failures can be expensive. The primary keeps important decisions, critical development and anything needed immediately. It hands off independent work when the expected token savings justify preparing the order and reviewing the evidence. Required coverage stays intact.
 
-## Choose a conversation
+## Where the files live
 
-Select **Offload** in Codex or mention `$offload` explicitly. Every new chat and project starts with handoffs off.
+The target project's separate `work-orders` branch contains only a dot directory. On each machine a small independent Git repository under the clone's Git directory holds this exchange. Sending and receiving leave the development branch, index, source files and `docs/` alone. The public repository you installed from never receives your tasks.
 
-| Request | Effect |
-| --- | --- |
-| `$offload on` or `$offload` | Apply the policy here, including later requests in this chat and project. |
-| `$offload once Group duplicate failures in last month's test reports.` | Apply the policy to one task. |
-| `$offload review <id>` | Review one return without enabling new handoffs. |
-| `$offload off` | Stop for this chat. Keep existing work orders. |
-| `$offload show` | Check this chat's choice and the shared defaults. |
-| `$offload set worker to Computer B / Gemini CLI` | Update the shared worker label without activating handoffs. |
+```text
+.work-orders/
+  <automatic-id>/
+    ORDER.md         primary's instructions and pinned target
+    inputs/          optional approved inputs
+    CHECKPOINT.md    local progress on B
+    RESULT.md        worker's report
+    artifacts/       optional tables, analysis or evidence
+```
 
-Codex [disables implicit invocation](https://learn.chatgpt.com/docs/build-skills#optional-metadata) for this skill. The choice to continue lives in conversation context. If that context is lost, select the skill again.
+The ID is for the tools. The primary writes the order once. A checkpoint takes precedence over fresh tasks. A returned report closes the attempt, including a blocked or partial attempt. Look at the result before deciding on follow-up work. Keep one worker per project in this version. Change the report when revising evidence.
 
-## What gets handed off
+**Visibility matters.** Anyone who can read the project repository can read its work-orders branch. A leading dot reduces clutter. Keep secrets, personal data, raw logs and private snapshots out of Git. Only share trusted, reviewed files with explicit permission. The helper stages named attachments, verifies the remote head and never force-pushes. A failed delivery leaves local files intact.
 
-Keep consequential work and decisions with the primary, regardless of cost. Delegate independent secondary work only when preparing the order and checking the result will save meaningful primary-model tokens. Keep all required tests and acceptance criteria.
+## Private or offline transfer
 
-For example, run a full suite locally when it returns a short summary. If thousands of historical failures also need grouping, the other agent can handle that analysis while the primary continues development.
+A can send a ZIP containing just the relevant `.work-orders/` folder. On B, extract it into a separate directory and open that directory in Claude Code. Type `/pickup`. Return the report and its linked artifacts under the same relative paths. On A, put the returned files beside the original order and run `$offload review` from that transfer folder. Keep the original order and inputs. Existing ZIPs using `work-orders/` without the dot still work in folder mode.
 
-Edit [settings.toml](offload/settings.toml) to change role labels and decision rules across projects. `enabled = false` prevents handoffs everywhere. Setting it to `true` still requires an explicit request in each chat. Labels do not select models or start remote work.
+## Controls
+
+- `$offload on` or `$offload` applies to this project and conversation. A new chat starts inactive. Re-enable after context loss.
+- `$offload off` stops new delegation. Pending orders remain.
+- `$offload once ...` applies to one request. `$offload review` checks returns without enabling delegation.
+- `$offload show` displays the chat choice, defaults and queue. `$offload set ...` changes shared settings only on explicit request.
+- [settings.toml](offload/settings.toml) controls labels, availability and the decision policy. Labels do not select models or install skills.
+
+The command names use [Codex explicit skills](https://learn.chatgpt.com/docs/build-skills#optional-metadata) and [Claude Code manual invocation](https://code.claude.com/docs/en/skills). Host permissions still apply.
