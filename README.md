@@ -1,70 +1,48 @@
 # Agent Work Orders
 
-Hand off a task between two machines without copying a prompt, remembering a task number or keeping both agents online.
+One explicitly invoked skill for asynchronous handoffs between GitHub project clones. The primary keeps important decisions and delegates independent work when reading and interpreting the evidence would consume substantial context.
 
-| Where | What you type | What happens |
+| Step | Example | Effect |
 | --- | --- | --- |
-| Computer A · Codex | `$offload` | Enable delegation in this conversation. Continue working normally. |
-| Computer B · Claude Code | `/pickup` | Resume an interrupted task or start the oldest waiting one. Return a report and selected evidence. |
-| Computer A · Codex | `$offload review` | Find new reports, check them against the orders and surface decisions. |
+| 1. In the project on A | `$work-orders` | Enable dispatch for the current Codex conversation and project. Keep working. |
+| 2. In the same project on B | `/work-orders pickup` | Find a pending order, fetch pinned code, resume or run the checks, and automatically push the authorized return. |
+| 3. Back on A | `$work-orders review` | Read new results, check evidence and identify what needs judgment. |
 
-Both machines open the same project, even on different development branches. The agents resolve the branch, paths and IDs. You start each side. There is no watcher, server, shared chat or background model call.
+Use `$work-orders` in Codex and `/work-orders` in Claude Code. Both clients support all actions. The user starts each session. No watcher, additional repository, hook, manual file transfer or background agent is needed.
 
 ## Install once per machine
 
-Use Git 2.28 or newer and a POSIX shell. On Windows use Git Bash. Clone this distribution once outside your project and enter it.
+Use Git 2.28+, a POSIX shell (Git Bash on Windows), a configured Git identity and push access to the project. Clone this distribution **outside** your project and choose the installer for your client.
 
 ```sh
 git clone --depth 1 https://github.com/Freedom-Jack/agent-work-orders.git
 cd agent-work-orders
+sh install.sh claude
 ```
 
-**A** runs `sh orders.sh install offload` to install in `~/.agents/skills/offload/`.
+For Codex use `sh install.sh codex` instead. The installer places one `work-orders` directory in the client's skills directory. Defaults are `~/.claude/skills` and `~/.agents/skills`. Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` takes precedence. For updates, run `git pull --ff-only` in this distribution and rerun the installer. It preserves settings and backs up recognized previous installations outside the skills directory. Check custom or linked installations manually.
 
-**B** runs `sh orders.sh install pickup` to install in `~/.claude/skills/pickup/`.
+Open a fresh session in a trusted project clone with the intended GitHub `origin`. Grant normal tool permissions as required by your client. A first-time sign-in or tool approval can still require attention. The skill cannot start another machine or bypass permissions.
 
-Open each client in its own clone of the project. Both clones need the same trusted `origin`. For Git delivery, configure Git authorship and grant both machines access to the exchange branch. If the client does not show the command, start a fresh session.
+## Everyday use
 
-For a manual install, copy the chosen skill folder to its destination and place the top-level `orders.sh` next to its `SKILL.md`. To upgrade, update those files and any `agents/` metadata. Preserve your own `settings.toml`. The installer refuses to overwrite an existing installation.
+- `on` enables routing here, `off` stops it, and `once TASK` applies to one task. Other conversations and projects start inactive.
+- `show` displays the settings and queue. `set` edits [settings.toml](work-orders/settings.toml) for this installation. For example, `$work-orders set worker to Computer B / Claude Code`. Labels describe the machines. Choose the actual model in your client.
+- `pickup` handles one order, preferring interrupted work. `pickup all` processes the queue sequentially. Use one worker per project at a time. There is no distributed lock.
+- `review` uses local read receipts. A changed report or attachment appears again. Review does not accept the work automatically.
 
-## First run
+## What goes where
 
-1. On A, try `$offload once Group duplicate failures in the archived CI reports. Return counts and representative cases.` Specify what may be shared. For example, authorize the project's work-orders branch for the order and reviewed aggregate counts only. Ensure B can access the target revision and inputs.
-2. On B, type `/pickup`. The worker reads the instructions, checks the target and carries out the work. It can return a report and selected files through the agreed channel. If interrupted, run `/pickup` again. For a batch, `/pickup all` processes up to the initial pending count.
-3. On A, type `$offload review` when ready. Each new report gets a verdict. Reviewed reports stay out of the next review on this clone. A changed report surfaces again. A read receipt records review, independent of whether the primary accepts the work.
-
-A full regression can be cheap when the primary reads a short summary. Examining thousands of failures can be expensive. The primary keeps important decisions, critical development and anything needed immediately. It hands off independent work when the expected token savings justify preparing the order and reviewing the evidence. Required coverage stays intact.
-
-## Where the files live
-
-Each project uses its own `work-orders` branch. Every new assignment lives in `orders/<id>/` on that branch. On each machine a small independent Git repository under the clone's Git directory holds this exchange. Sending and receiving leave the development branch, index, source files and `docs/` alone. The public repository you installed from never receives your tasks.
+The helper creates a separate Git repository under the clone's Git directory. It pushes only the independent `work-orders` branch of the same GitHub remote. Its root contains only `orders/`.
 
 ```text
-orders/
-  <automatic-id>/
-    ORDER.md         primary's instructions and pinned target
-    inputs/          optional approved inputs
-    CHECKPOINT.md    local progress on B
-    RESULT.md        worker's report
-    artifacts/       optional tables, analysis or evidence
+orders/<id>/
+  ORDER.md
+  inputs/       optional reference files
+  RESULT.md     worker summary
+  artifacts/    individually permitted evidence
 ```
 
-The ID is for the tools. The primary writes the order once. A checkpoint takes precedence over fresh tasks. A returned report closes the attempt, including a blocked or partial attempt. Look at the result before deciding on follow-up work. Keep one worker per project in this version. Change the report when revising evidence.
+Development branches carry code. [Dispatch](work-orders/references/dispatch.md) pins a source branch and full commit, optionally a baseline. [Pickup](work-orders/references/pickup.md) prepares isolated copies. The original checkout and staging area stay in place. Checkpoints, raw data and [review](work-orders/references/review.md) receipts stay local. Never merge the exchange into a development branch.
 
-Anyone who can read the project repository can read its `work-orders` branch. Keep secrets, personal data, raw logs and private snapshots out of Git. Only share trusted, reviewed files with explicit permission. The helper stages named attachments, verifies the remote head and never force-pushes. A failed delivery leaves local files intact.
-
-## Private or offline transfer
-
-A can send a ZIP containing just `orders/<id>/ORDER.md` and any approved inputs under `orders/<id>/inputs/`. On B, extract it into a separate directory and open the directory containing `orders/` in Claude Code. Type `/pickup`. Return `orders/<id>/RESULT.md` and linked files under `orders/<id>/artifacts/`. On A, place them beside the original order and run `$offload review` from the transfer root. Keep the original order and inputs.
-
-Update both skills together. The new helper can finish existing assignments under `.work-orders/` and read older ZIPs under `work-orders/`. It keeps each return beside its original order and stops if the same ID appears in multiple directories.
-
-## Controls
-
-- `$offload on` or `$offload` applies to this project and conversation. A new chat starts inactive. Re-enable after context loss.
-- `$offload off` stops new delegation. Pending orders remain.
-- `$offload once ...` applies to one request. `$offload review` checks returns without enabling delegation.
-- `$offload show` displays the chat choice, defaults and queue. `$offload set ...` changes shared settings only on explicit request.
-- [settings.toml](offload/settings.toml) controls labels, availability and the decision policy. Labels do not select models or install skills.
-
-The command names use [Codex explicit skills](https://learn.chatgpt.com/docs/build-skills#optional-metadata) and [Claude Code manual invocation](https://code.claude.com/docs/en/skills). Host permissions still apply.
+**All branches of a public repository are public.** Use this workflow only for material approved for that repository. The worker inspects the report and attachments for sensitive data. The helper limits paths and sizes, not the meaning of file contents. Automatic return requires `delivery github` in a trusted order. The report is limited to 32 KiB and each explicitly named artifact to 256 KiB. Unapproved files stay local. A verified push completes delivery. Interrupted work resumes locally. A delivered partial or blocked report closes that attempt. Resolve any failed push before starting the same work again.

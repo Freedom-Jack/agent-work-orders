@@ -1,5 +1,5 @@
 # Installation-wide permission only. Each chat still requires explicit opt-in.
-# Use $offload on or $offload off in chat. Set false here to prevent all handoffs.
+# Use work-orders on or work-orders off in chat. Set false to disable dispatch.
 enabled = true
 
 # Computer / client / optional model. The user selects the actual model.

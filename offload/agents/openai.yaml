@@ -1,6 +1,0 @@
-interface:
-  display_name: "Offload"
-  short_description: "Send work to another machine and review new returns"
-  default_prompt: "$offload on. Apply the handoff policy to this conversation and project only, including later requests, until I turn it off."
-policy:
-  allow_implicit_invocation: false
