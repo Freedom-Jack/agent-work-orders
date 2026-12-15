@@ -7,7 +7,10 @@ valid_id() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1;; esac; }
 native_pwd() { pwd -W 2>/dev/null || pwd -P; }
 cmd=${1:-status}
 if [ "$#" -gt 0 ]; then shift; fi
-case "$cmd" in status|new|dispatch|pickup|prepare|finish|review|seen|accept|retry) ;; *) fail 'Unknown action.';; esac
+case "$cmd" in status|new|dispatch|pickup|prepare|submit|finish|review|seen|accept|retry) ;; *) fail 'Unknown action.';; esac
+if [ "$cmd" = submit ]; then
+    [ "$#" -le 1 ] && { [ "$#" = 0 ] || valid_id "$1"; } || fail 'Use submit [ID] to locate existing work.'
+fi
 project=$(git rev-parse --show-toplevel) || fail 'Open a project clone first.'
 cd "$project"
 url=$(git remote get-url origin) || fail 'The project needs an origin.'
@@ -73,6 +76,7 @@ fingerprint() {
 }
 tracked_order() {
     git cat-file -e "HEAD:$dir/ORDER.md" && git diff --quiet HEAD -- "$dir/ORDER.md" "$dir/inputs" || fail 'Original order or inputs unavailable or changed.'
+    if git cat-file -e "HEAD:$dir/CHECKPOINT.md" 2>/dev/null; then fail 'Checkpoints must remain local.'; fi
 }
 field() {
     awk -v name="$1" 'index($0, name " ") == 1 {sub(/\r$/,""); print substr($0,length(name)+2)}' "$dir/ORDER.md"
@@ -108,7 +112,7 @@ case "$cmd" in
         mkdir -p "$root"
         mkdir "$root/$id"
         printf 'new=%s\n' "$id";;
-    pickup|review|status)
+    pickup|submit|review|status)
         first='' resume='' count=0
         include_seen=no
         if [ "$cmd" = review ] && [ "${1:-}" = all ]; then include_seen=yes; shift; fi
@@ -118,8 +122,24 @@ case "$cmd" in
             id=${name##*/}
             check_dir "$id"
             [ -z "${1:-}" ] || [ "$1" = "$id" ] || continue
-            if ! git cat-file -e "HEAD:$file" 2>/dev/null; then printf 'draft=%s\n' "$id"; continue; fi
+            if ! git cat-file -e "HEAD:$file" 2>/dev/null; then
+                if [ "$cmd" != submit ]; then printf 'draft=%s\n' "$id"; fi
+                continue
+            fi
             tracked_order
+            # Submission only discovers local work. Publishing still requires finish.
+            if [ "$cmd" = submit ]; then
+                if git cat-file -e "HEAD:$dir/RESULT.md" 2>/dev/null; then continue; fi
+                if [ -s "$dir/RESULT.md" ]; then
+                    printf 'local-return=%s\n' "$id"
+                elif [ -f "$dir/CHECKPOINT.md" ]; then
+                    printf 'checkpoint=%s\n' "$id"
+                else
+                    continue
+                fi
+                count=$((count+1))
+                continue
+            fi
             if [ -f "$dir/RESULT.md" ]; then
                 state=returned
                 if ! git cat-file -e "HEAD:$dir/RESULT.md" 2>/dev/null || [ -n "$(git status --porcelain -- "$dir/RESULT.md")" ]; then
@@ -146,6 +166,8 @@ case "$cmd" in
         if [ "$cmd" = pickup ]; then
             selected=${resume:-$first}
             printf 'next=%s pending=%s\n' "${selected:-none}" "$count"
+        elif [ "$cmd" = submit ]; then
+            printf 'candidates=%s\n' "$count"
         elif [ "$cmd" = review ]; then
             if [ "$include_seen" = yes ]; then printf 'returned=%s\n' "$count"; else printf 'unreviewed=%s\n' "$count"; fi
         fi;;
@@ -157,6 +179,8 @@ case "$cmd" in
         [ ! -L "$box/.git/runs" ] && [ ! -L "$run" ] || fail 'Unexpected run path.'
         mkdir -p "$run"
         id=$1
+        # Remember the attempt even if fetching a required revision fails.
+        if [ ! -f "$dir/CHECKPOINT.md" ]; then printf '# %s\n\nPreparation started. Validation pending.\n' "$id" > "$dir/CHECKPOINT.md"; fi
         set -f
         set -- $(field source)
         [ "$#" = 2 ] || fail 'Expected one source branch and commit.'
@@ -166,7 +190,6 @@ case "$cmd" in
             [ "$#" = 2 ] || fail 'Expected one optional baseline branch and commit.'
             extract_pin baseline "$1" "$2"
         fi
-        if [ ! -f "$dir/CHECKPOINT.md" ]; then printf '# %s\n\nSource prepared. Validation pending.\n' "$id" > "$dir/CHECKPOINT.md"; fi
         printf 'return=%s\n' "$(field delivery)";;
     accept)
         [ "$#" = 2 ] || fail 'Use accept ID HASH from a completed review.'

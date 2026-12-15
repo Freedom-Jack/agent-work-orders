@@ -30,7 +30,7 @@ fi
 mkdir "$dest"
 cp -R "$src/." "$dest/"
 if [ "$1" = claude ]; then
-    awk 'NR==2 {print "disable-model-invocation: true"; print "argument-hint: \"[pickup | review | on | once | off | show | set]\""} {print}' "$src/SKILL.md" > "$dest/SKILL.md"
+    awk 'NR==2 {print "disable-model-invocation: true"; print "argument-hint: \"[once | on | off | pickup | submit | review | show | set]\""} {print}' "$src/SKILL.md" > "$dest/SKILL.md"
     printf '\nInstalled directory: `${CLAUDE_SKILL_DIR}`\nRequested action: `$ARGUMENTS`\n' >> "$dest/SKILL.md"
 fi
 for previous in "$backup/work-orders" "$backup/$old"; do

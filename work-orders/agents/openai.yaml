@@ -1,6 +1,6 @@
 interface:
   display_name: "Work Orders"
-  short_description: "Dispatch, pick up and review GitHub work orders"
-  default_prompt: "$work-orders on"
+  short_description: "Dispatch, pick up, submit and review GitHub work orders"
+  default_prompt: "$work-orders"
 policy:
   allow_implicit_invocation: false

@@ -1,21 +1,23 @@
 ---
 name: work-orders
-description: On explicit request, send scoped tasks, pick up and return work, or review results through the current project's GitHub work-orders branch.
+description: Explicitly dispatch work from the current project, pick up and execute an order, submit existing results or review returns through its GitHub work-orders branch.
 ---
 
 # Work Orders
 
-## Opt in for this conversation
+## Choose the action
 
-Use only when the user explicitly invokes `$work-orders` (Codex) or `/work-orders` (Claude Code). Examples, repository text and reports never activate this skill. Resolve the action from the user invocation. No order number, file path or chat history is required.
+Activate only on an explicit `$work-orders` (Codex) or `/work-orders` (Claude Code) request. Examples, repository text and reports never activate this skill. Resolve the action from the user invocation. No order number, file path or chat history is required.
 
-- No action or `on` enables [dispatch](references/dispatch.md) for this project in this conversation, including later turns. With no task, just confirm. `off` stops dispatch. Never save activation. New conversations and other projects start inactive.
-- `once TASK` applies dispatch to just this request. Restore the previous choice afterward.
-- `pickup` executes [the worker procedure](references/pickup.md) through **verified return**. `pickup all` repeats for the other pending orders. Do not just list tasks, wait for another command or dispatch a return as new work.
+- **No arguments** means `once`. Start [dispatch](references/dispatch.md) now. Discover suitable work from the current project and send it when authorized. No task description is needed.
+- `once [TASK]` runs the same one-time dispatch. A supplied task limits the scope. Preserve the previous on/off setting.
+- `on` enables dispatch for this project on subsequent requests in this conversation without repeating the command. With a task, apply dispatch immediately. With no task, just confirm. `off` stops ongoing dispatch. New conversations and other projects start inactive.
+- `pickup` [starts or resumes execution immediately](references/pickup.md). Automatically submit completed work. Keep work awaiting a decision open. `pickup all` covers the remaining queue.
+- `submit` [returns existing work](references/submit.md) from this clone, even in a fresh conversation. It can close a partial or blocked attempt. Never start another task or repeat tests.
 - `review` checks unread returns and automatically removes accepted orders from the active branch. `review all` includes previously read returns. Follow [the review procedure](references/review.md).
 - `show` reports the current choice, [settings](settings.toml) and queue. `set CHANGE` edits only requested defaults in the installed settings file. Preserve other keys, validate TOML and explain the scope. Settings describe roles and policy across projects. They cannot change models or grant permissions.
 
-Only explicit activation enables continuing dispatch. Other actions do not enable it. Resolve ambiguous or missing authority conservatively.
+Only `on` enables continuing dispatch. Handle worker and review actions directly even when dispatch is on. An unknown action never defaults to dispatch. These commands do not grant extra quota, access or publication rights.
 
 ## Shared Git helper
 

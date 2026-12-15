@@ -4,9 +4,10 @@ One explicitly invoked skill for asynchronous handoffs between GitHub project cl
 
 | Step | Example | Effect |
 | --- | --- | --- |
-| 1. In the project on A | `$work-orders` | Enable dispatch for the current Codex conversation and project. Keep working. |
-| 2. In the same project on B | `/work-orders pickup` | Find a pending order, fetch pinned code, resume or run the checks, and automatically push the authorized return. |
-| 3. Back on A | `$work-orders review` | Verify new results, remove accepted orders and keep unresolved work. |
+| 1. Dispatch on A | `$work-orders` | Find suitable work from this project and send it once. No task description required. |
+| 2. Execute on B | `/work-orders pickup` | Start or resume work immediately. Automatically return completed results. |
+| 3. Submit on B when needed | `/work-orders submit` | Return existing results after a discussion or interruption, even from a new chat in the same clone. |
+| 4. Review on A | `$work-orders review` | Check new returns, close accepted orders and keep unresolved work. |
 
 Use `$work-orders` in Codex and `/work-orders` in Claude Code. Both clients support all actions. The user starts each session. No watcher, additional repository, hook, manual file transfer or background agent is needed.
 
@@ -26,9 +27,11 @@ Open a fresh session in a trusted project clone with the intended GitHub `origin
 
 ## Everyday use
 
-- `on` enables routing here, `off` stops it, and `once TASK` applies to one task. Other conversations and projects start inactive.
+- The bare command and `once` do the same thing. Check the project and queue, then send suitable, authorized work. If nothing qualifies, explain why. Use `once TASK` to narrow the assignment. A one-time dispatch preserves any existing `on` or `off` choice.
+- `on` enables ongoing routing for this conversation in this project. On its own it just enables the mode. `off` stops ongoing routing. Other conversations and projects start inactive.
 - `show` displays the settings and queue. `set` edits [settings.toml](work-orders/settings.toml) for this installation. For example, `$work-orders set worker to Computer B / Claude Code`. Labels describe the machines. Choose the actual model in your client.
-- `pickup` handles one order, preferring interrupted work. `pickup all` processes the queue sequentially. Use one worker per project at a time. There is no distributed lock.
+- `pickup` handles one order, preferring interrupted work. `pickup all` processes the queue sequentially. If a permission or quota decision is needed, the worker completes independent checks, saves a local checkpoint and leaves the order open. Answer in the current conversation or resume with `pickup` from the same clone. Use one worker per project at a time. There is no distributed lock.
+- [Submit](work-orders/references/submit.md) is optional after a normal run. To end an attempt early, `submit` returns the current evidence as partial or blocked. It never starts fresh work or repeats tests. It still requires the original upload authorization. If several attempts are open, identify the intended one by title.
 - `review` checks new returns. Once the primary accepts the work, the skill removes its entire tracked order directory from the current branch and verifies the push. It provides a link to the prior commit for access to reports and artifacts. Partial or unresolved work stays in place. Previously read reports reappear on change or with `review all`. A worker cannot close an order by marking its own report complete.
 
 ## What goes where
@@ -45,4 +48,4 @@ orders/<id>/
 
 [Dispatch](work-orders/references/dispatch.md) reuses existing code branches. The candidate and optional baseline can both be pinned to different commits reachable from one branch. Only order-specific inputs, reports and selected artifacts belong in the exchange. [Pickup](work-orders/references/pickup.md) prepares isolated copies. The original checkout and staging area stay in place. Checkpoints, raw data and [review](work-orders/references/review.md) receipts stay local. Never merge the exchange into a development branch.
 
-**All branches of a public repository are public.** Use this workflow only for material approved for that repository. The worker inspects the report and attachments for sensitive data. The helper limits paths and sizes, not the meaning of file contents. Automatic return requires `delivery github` in a trusted order. The report is limited to 32 KiB and each explicitly named artifact to 256 KiB. Unapproved files stay local. A verified push completes delivery. Interrupted work resumes locally. A delivered partial or blocked report closes that attempt. Resolve any failed push before starting the same work again.
+**All branches of a public repository are public.** Use this workflow only for material approved for that repository. The worker inspects the report and attachments for sensitive data. The helper limits paths and sizes, not the meaning of file contents. Both automatic and explicit return require `delivery github` in a trusted order. The report is limited to 32 KiB and each explicitly named artifact to 256 KiB. Unapproved files stay local. A verified push completes delivery. Interrupted work resumes locally. A delivered partial or blocked report closes that attempt. Resolve any failed push before starting the same work again.
