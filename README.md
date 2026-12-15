@@ -21,9 +21,24 @@ cd agent-work-orders
 sh install.sh claude
 ```
 
-For Codex use `sh install.sh codex` instead. The installer places one `work-orders` directory in the client's skills directory. Defaults are `~/.claude/skills` and `~/.agents/skills`. Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` takes precedence. For updates, run `git pull --ff-only` in this distribution and rerun the installer. It preserves settings and backs up recognized previous installations outside the skills directory. Check custom or linked installations manually.
+For Codex use `sh install.sh codex` instead. The installer places one `work-orders` directory in the client's skills directory. Defaults are `~/.claude/skills` and `~/.agents/skills`. Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` takes precedence. The installer preserves `settings.toml` and backs up recognized previous installations outside the skills directory.
 
 Open a fresh session in a trusted project clone with the intended GitHub `origin`. Grant normal tool permissions as required by your client. A first-time sign-in or tool approval can still require attention. The skill cannot start another machine or bypass permissions.
+
+## Automatic updates
+
+**Upgrading from a version without automatic updates?** Run this once in the existing **agent-work-orders** clone on each machine that uses an installed copy. For Codex substitute `codex` for `claude`. Open a new session afterward.
+
+```sh
+git pull --ff-only && sh install.sh claude
+```
+
+On the first use each local day the installed skill checks [this repository's main branch](https://github.com/Freedom-Jack/agent-work-orders/tree/main). All projects using the same installation share the check. There is no background process. The original distribution clone is no longer needed. An update downloads the new revision, checks its history, required files and shell syntax, keeps your settings and switches the installation. The project remote and its orders are separate.
+
+- Use `/work-orders update` or `$work-orders update` to check again immediately. An offline or failed daily check leaves the installed version available and tries again on the next day of use.
+- Use `/work-orders rollback` or `$work-orders rollback` to restore the previous managed version offline, retaining your current settings. Automatic checks skip the reverted revision until a newer revision appears. Explicit `update` can reinstall it.
+- The installation records its revision in `.work-orders-version`. Check state and backups live in `work-orders-updates/` and `work-orders-backups/` under the client home. The first upgrade from a legacy copy saves a manual backup. Automatic rollback is available after the first managed upgrade.
+- Self-updates require network access to GitHub and write access to the client home. Only install if you trust future changes on main. Local edits outside `settings.toml` stop replacement. Unmanaged source directories and development links are left alone. Run `sh tests/update.sh` from this distribution for an offline test with temporary client homes.
 
 ## Everyday use
 

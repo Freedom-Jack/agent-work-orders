@@ -1,10 +1,23 @@
 #!/bin/sh
-# Run from the trusted project clone. Only the dedicated exchange repo is writable.
+# Run from the trusted project clone. Keep product files and branches untouched.
 set -eu
+# On Windows an automatic update must be able to rename this script's folder.
+if [ "${OS:-}" = Windows_NT ] && [ "${1:-}" != --loaded ]; then
+    program=$(cat "$0")
+    exec sh -c "$program" "$0" --loaded "$@"
+fi
+if [ "${1:-}" = --loaded ]; then shift; fi
 export LC_ALL=C
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 valid_id() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1;; esac; }
 native_pwd() { pwd -W 2>/dev/null || pwd -P; }
+# Cover direct calls and later turns. Switch before parsing or acting on the order.
+skill_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
+if [ -f "$skill_dir/.work-orders-version" ]; then
+    notice=$(sh "$skill_dir/scripts/update.sh" auto) || notice='Update check unavailable. Continuing.'
+    if [ -n "$notice" ]; then printf '%s\n' "$notice" >&2; fi
+    case "$notice" in *installed=*) exec sh "$skill_dir/scripts/orders.sh" "$@";; esac
+fi
 cmd=${1:-status}
 if [ "$#" -gt 0 ]; then shift; fi
 case "$cmd" in status|new|dispatch|pickup|prepare|submit|finish|review|seen|accept|retry) ;; *) fail 'Unknown action.';; esac
