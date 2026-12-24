@@ -7,7 +7,7 @@ One explicitly invoked skill for asynchronous handoffs between GitHub project cl
 | 1. Dispatch on A | `$work-orders` | Find suitable work from this project and send it once. No task description required. |
 | 2. Execute on B | `/work-orders pickup` | Start or resume work immediately. Automatically return completed results. |
 | 3. Submit on B when needed | `/work-orders submit` | Return existing results after a discussion or interruption, even from a new chat in the same clone. |
-| 4. Review on A | `$work-orders review` | Check new returns, close accepted orders and keep unresolved work. |
+| 4. Review on A | `$work-orders review` | Reassess the project, review new returns, close accepted orders and continue authorized work. |
 
 Use `$work-orders` in Codex and `/work-orders` in Claude Code. Both clients support all actions. The user starts each session. No watcher, additional repository, hook, manual file transfer or background agent is needed.
 
@@ -43,11 +43,12 @@ On the first use each local day the installed skill checks [this repository's ma
 ## Everyday use
 
 - The bare command and `once` do the same thing. Check the project and queue, then send suitable, authorized work. If nothing qualifies, explain why. Use `once TASK` to narrow the assignment. A one-time dispatch preserves any existing `on` or `off` choice.
-- `on` enables ongoing routing for this conversation in this project. On its own it just enables the mode. `off` stops ongoing routing. Other conversations and projects start inactive.
+- `on` enables ongoing routing for this conversation in this project. The first `on` checks unread returns without starting a new work cycle. The primary considers related tasks together as work progresses. `off` stops ongoing routing. Other conversations and projects start inactive.
 - `show` displays the settings and queue. `set` edits [settings.toml](work-orders/settings.toml) for this installation. For example, `$work-orders set worker to Computer B / Claude Code`. Labels describe the machines. Choose the actual model in your client.
 - `pickup` handles one order, preferring interrupted work. `pickup all` processes the queue sequentially. If a permission or quota decision is needed, the worker completes independent checks, saves a local checkpoint and leaves the order open. Answer in the current conversation or resume with `pickup` from the same clone. Use one worker per project at a time. There is no distributed lock.
 - [Submit](work-orders/references/submit.md) is optional after a normal run. To end an attempt early, `submit` returns the current evidence as partial or blocked. It never starts fresh work or repeats tests. It still requires the original upload authorization. If several attempts are open, identify the intended one by title.
-- `review` checks new returns. Once the primary accepts the work, the skill removes its entire tracked order directory from the current branch and verifies the push. It provides a link to the prior commit for access to reports and artifacts. Partial or unresolved work stays in place. Previously read reports reappear on change or with `review all`. A worker cannot close an order by marking its own report complete.
+- `review` checks unread returns. The primary first reassesses the user's goal and current gaps, then weighs the findings against that assessment. An explicit `review` or `review all` resumes authorized work even with dispatch off or after a cycle pause. Add “review only” to limit the action to review and closure. Completing an assignment and accepting the product are separate decisions.
+- Once the primary accepts the work, the skill removes its entire tracked order directory from the current branch and verifies the push. It provides a link to the prior commit for access to reports and artifacts. Partial or unresolved work stays in place. Previously read reports reappear on change or with `review all`. A worker cannot close an order by marking its own report complete.
 
 ## What goes where
 
@@ -60,6 +61,8 @@ orders/<id>/
   RESULT.md     worker summary
   artifacts/    individually permitted evidence
 ```
+
+Write `ORDER.md` so someone new to the project can tell what to do, where to start and what to return without reading the original chat or reconstructing project history. Include the necessary inputs, constraints and acceptance criteria. Leave the worker free to choose how to proceed within those limits.
 
 [Dispatch](work-orders/references/dispatch.md) reuses existing code branches. The candidate and optional baseline can both be pinned to different commits reachable from one branch. Only order-specific inputs, reports and selected artifacts belong in the exchange. [Pickup](work-orders/references/pickup.md) prepares isolated copies. The original checkout and staging area stay in place. Checkpoints, raw data and [review](work-orders/references/review.md) receipts stay local. Never merge the exchange into a development branch.
 
