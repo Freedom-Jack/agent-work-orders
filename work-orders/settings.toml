@@ -2,9 +2,8 @@
 # Use work-orders on or work-orders off in chat. Set false to disable dispatch.
 enabled = true
 
-# Computer / client / optional model. The user selects the actual model.
+# Local dispatcher label only. Orders go to the project queue.
 primary = "Computer A / Codex"
-worker = "Computer B / Worker agent"
 
 [policy]
 # Write both rules in English. The keep rule takes priority.

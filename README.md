@@ -2,14 +2,16 @@
 
 One explicitly invoked skill for asynchronous handoffs between GitHub project clones. The primary keeps important decisions and delegates independent work when reading and interpreting the evidence would consume substantial context.
 
+Dispatch is complete once GitHub confirms delivery to the project queue. Orders have no named recipient. Any authorized person or agent can fulfill one. Review the returned evidence against the order ID, pinned revisions and acceptance criteria.
+
 | Step | Example | Effect |
 | --- | --- | --- |
-| 1. Dispatch on A | `$work-orders` | Find suitable work from this project and send it once. No task description required. |
-| 2. Execute on B | `/work-orders pickup` | Start or resume work immediately. Automatically return completed results. |
-| 3. Submit on B when needed | `/work-orders submit` | Return existing results after a discussion or interruption, even from a new chat in the same clone. |
-| 4. Review on A | `$work-orders review` | Reassess the project, review new returns, close accepted orders and continue authorized work. |
+| 1. Dispatch | `$work-orders` | Find suitable work from this project and send it once. No task description required. |
+| 2. Pick up | `$work-orders pickup` | Start or resume work immediately. Automatically return completed results. |
+| 3. Submit if needed | `$work-orders submit` | Return existing results after a discussion or interruption, even from a new chat in the same clone. |
+| 4. Review | `$work-orders review` | Reassess the project, review new returns, close accepted orders and continue authorized work. |
 
-Use `$work-orders` in Codex and `/work-orders` in Claude Code. Both clients support all actions. The user starts each session. No watcher, additional repository, hook, manual file transfer or background agent is needed.
+The examples use Codex syntax. In Claude Code, use `/work-orders` with the same arguments. Both clients support all actions. The user starts each session. No watcher, additional repository, hook, manual file transfer or background agent is needed.
 
 ## Install once per machine
 
@@ -44,7 +46,7 @@ On the first use each local day the installed skill checks [this repository's ma
 
 - The bare command and `once` do the same thing. Check the project and queue, then send suitable, authorized work. If nothing qualifies, explain why. Use `once TASK` to narrow the assignment. A one-time dispatch preserves any existing `on` or `off` choice.
 - `on` enables ongoing routing for this conversation in this project. The first `on` checks unread returns without starting a new work cycle. The primary considers related tasks together as work progresses. `off` stops ongoing routing. Other conversations and projects start inactive.
-- `show` displays the settings and queue. `set` edits [settings.toml](work-orders/settings.toml) for this installation. For example, `$work-orders set worker to Computer B / Claude Code`. Labels describe the machines. Choose the actual model in your client.
+- `show` displays the settings and queue. `set` edits [settings.toml](work-orders/settings.toml) for this installation. The optional `primary` label describes the local dispatcher. Updates preserve older settings, but the skill ignores legacy `worker` labels in settings and orders.
 - `pickup` handles one order, preferring interrupted work. `pickup all` processes the queue sequentially. If a permission or quota decision is needed, the worker completes independent checks, saves a local checkpoint and leaves the order open. Answer in the current conversation or resume with `pickup` from the same clone. Use one worker per project at a time. There is no distributed lock.
 - [Submit](work-orders/references/submit.md) is optional after a normal run. To end an attempt early, `submit` returns the current evidence as partial or blocked. It never starts fresh work or repeats tests. It still requires the original upload authorization. If several attempts are open, identify the intended one by title.
 - `review` checks unread returns. The primary first reassesses the user's goal and current gaps, then weighs the findings against that assessment. An explicit `review` or `review all` resumes authorized work even with dispatch off or after a cycle pause. Add “review only” to limit the action to review and closure. Completing an assignment and accepting the product are separate decisions.
